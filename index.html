@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Menu Digital | Teh Tarik Menarik</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Poppins, Arial, sans-serif;
+      background-color: #f9e0bd;
+      -webkit-font-smoothing:antialiased;
+    }
+
+    header {
+      background-color: #831c15;
+      color: white;
+      text-align: center;
+      padding: 20px 10px;
+    }
+
+    header h1 {
+      font-size: 22px;
+      margin-bottom: 5px;
+    }
+
+    header p {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    .menu-container {
+      max-width: 420px;
+      margin: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .menu-item {
+      background: white;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.15);
+      position: relative;
+    }
+
+    .menu-item img {
+      width: 100%;
+      display: block;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      transition: transform .14s ease, opacity .14s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ripple element (inserted by JS) */
+    .menu-item .ripple{position:absolute;border-radius:50%;transform:scale(0);background:rgba(0,0,0,0.12);pointer-events:none}
+
+    /* long-press visual */
+    .menu-item.lp::after{content:'Tahan untuk preview';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.36);color:#fff;font-weight:700;border-radius:14px}
+
+    .menu-item:active img{ transform: scale(.99); }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      padding: 20px;
+      color: #555;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h1>Menu Digital</h1>
+    <p>Teh Tarik Menarik</p>
+  </header>
+
+  <main class="menu-container">
+
+    <div class="menu-item"><img src="images/ayam-goreng.png"></div>
+    <div class="menu-item"><img src="images/bandeng-bakar.png"></div>
+    <div class="menu-item"><img src="images/dendeng-batokok.png"></div>
+    <div class="menu-item"><img src="images/es-milo-godzilla.png"></div>
+    <div class="menu-item"><img src="images/es-teh-markisa.png"></div>
+    <div class="menu-item"><img src="images/fried-wonton.png"></div>
+    <div class="menu-item"><img src="images/kaya-cheese-butter-toast.png"></div>
+    <div class="menu-item"><img src="images/matcha-latte.png"></div>
+    <div class="menu-item"><img src="images/mie-creamy-mala.png" alt="Mie Creamy Mala"></div>
+    <div class="menu-item"><img src="images/mie-kari-sapi.png" alt="Mie Kari Sapi"></div>
+    <div class="menu-item"><img src="images/singkong-goreng.png" alt="Singkong Goreng"></div>
+    <div class="menu-item"><img src="images/sopho-seger.png"></div>
+    <div class="menu-item"><img src="images/teh-tarik-cincau.png"></div>
+    <div class="menu-item"><img src="images/teh-tarik-original.png"></div>
+    <div class="menu-item"><img src="images/ubi-brulee-butter.png"></div>
+
+  </main>
+
+  <footer>
+    © 2025 Teh Tarik Menarik
+  </footer>
+
+  <!-- Modal preview -->
+  <div id="modal" class="modal" style="display:none;position:fixed;inset:0;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);z-index:120;padding:16px" aria-hidden="true" role="dialog">
+    <div class="modal-inner" style="background:#fff;border-radius:14px;overflow:hidden;max-width:480px;width:100%;position:relative;box-shadow:0 20px 60px rgba(0,0,0,0.28)">
+      <button id="modal-close" style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,0.4);color:#fff;border:0;border-radius:6px;padding:6px 8px;font-size:14px">✕</button>
+      <img id="modal-img" style="width:100%;height:auto;display:block;max-height:80vh;object-fit:contain;transition:transform .18s ease;touch-action:none" src="" alt="">
+      <div style="padding:12px">
+        <div id="modal-desc" style="color:#666;font-size:0.95rem">Ketuk dua kali untuk memperbesar, geser untuk navigasi.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const imgs = Array.from(document.querySelectorAll('.menu-item img'));
+      const modal = document.getElementById('modal');
+      const modalImg = document.getElementById('modal-img');
+      const modalDesc = document.getElementById('modal-desc');
+      const modalClose = document.getElementById('modal-close');
+      let currentIndex = -1;
+      let isZoomed = false;
+      let panX = 0, panY = 0, startX = 0, startY = 0;
+      let lastTap = 0;
+
+      function prettyName(src){
+        const name = (src||'').split('/').pop() || '';
+        return name.replace(/[-_\.]+/g,' ').replace(/\.[a-zA-Z0-9]+$/,'');
+      }
+
+      function createRipple(e, container){
+        const rect = container.getBoundingClientRect();
+        const r = document.createElement('span');
+        const size = Math.max(rect.width, rect.height);
+        r.className = 'ripple';
+        r.style.width = r.style.height = size + 'px';
+        const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+        const clientY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+        r.style.left = (clientX - rect.left - size/2) + 'px';
+        r.style.top = (clientY - rect.top - size/2) + 'px';
+        container.appendChild(r);
+        requestAnimationFrame(()=> r.style.transform = 'scale(1)');
+        setTimeout(()=> r.style.opacity = '0', 300);
+        setTimeout(()=> r.remove(), 700);
+      }
+
+      imgs.forEach((img, i)=>{
+        const container = img.closest('.menu-item');
+        container.style.position = container.style.position || 'relative';
+        img.setAttribute('tabindex','0');
+
+        img.addEventListener('click', (e)=>{ createRipple(e, container); open(i); });
+        img.addEventListener('keydown', e=>{ if(e.key==='Enter'){ createRipple(e, container); open(i); } });
+        img.addEventListener('error', ()=>{ img.style.opacity = '.6'; img.alt = 'Gambar tidak tersedia'; });
+
+        // long-press preview (touch)
+        let lpTimer = 0;
+        const LP_DELAY = 420;
+        function startLP(e){ lpTimer = setTimeout(()=>{ container.classList.add('lp'); open(i); setTimeout(()=>{ if(modal.style.display==='flex') close(); }, 1000); }, LP_DELAY); }
+        function cancelLP(){ clearTimeout(lpTimer); container.classList.remove('lp'); }
+        img.addEventListener('touchstart', startLP, {passive:true});
+        img.addEventListener('touchend', cancelLP);
+        img.addEventListener('touchmove', cancelLP);
+      });
+
+      function open(i){
+        currentIndex = i;
+        const src = imgs[i].currentSrc || imgs[i].src;
+        modalImg.src = src;
+        modalImg.alt = imgs[i].alt || prettyName(src) || `Menu ${i+1}`;
+        modal.style.display = 'flex';
+        modal.setAttribute('aria-hidden','false');
+        document.body.style.overflow = 'hidden';
+        // reset zoom/pan
+        isZoomed = false; panX = panY = 0; modalImg.style.transform = '';
+      }
+
+      function close(){
+        modal.style.display = 'none';
+        modal.setAttribute('aria-hidden','true');
+        document.body.style.overflow = '';
+        modalImg.src = '';
+        currentIndex = -1;
+        isZoomed = false; panX = panY = 0; modalImg.style.transform = '';
+      }
+
+      function next(){ open((currentIndex + 1) % imgs.length); }
+      function prev(){ open((currentIndex - 1 + imgs.length) % imgs.length); }
+
+      modalClose.addEventListener('click', close);
+      modal.addEventListener('click', e=>{ if(e.target === modal) close(); });
+
+      // Keyboard support
+      document.addEventListener('keydown', e=>{
+        if(e.key === 'Escape') close();
+        if(e.key === 'ArrowRight' && currentIndex > -1) next();
+        if(e.key === 'ArrowLeft' && currentIndex > -1) prev();
+      });
+
+      // touch interactions on modal image
+      modalImg.addEventListener('touchstart', e=>{
+        if(e.touches.length===1){
+          const t = e.touches[0];
+          const now = Date.now();
+          if(now - lastTap < 300){ toggleZoom(t.clientX, t.clientY); lastTap = 0; }
+          else { lastTap = now; }
+          startX = t.clientX; startY = t.clientY;
+        }
+      }, {passive:true});
+
+      modalImg.addEventListener('touchmove', e=>{
+        if(isZoomed && e.touches.length===1){ e.preventDefault(); const t = e.touches[0]; const dx = t.clientX - startX; const dy = t.clientY - startY; panX += dx; panY += dy; modalImg.style.transform = `scale(2) translate(${panX/2}px, ${panY/2}px)`; startX = t.clientX; startY = t.clientY; }
+      }, {passive:false});
+
+      modalImg.addEventListener('touchend', e=>{
+        if(!isZoomed && e.changedTouches && e.changedTouches.length===1){ const t = e.changedTouches[0]; const dx = t.clientX - startX; if(Math.abs(dx) > 60){ if(dx < 0) next(); else prev(); } }
+      }, {passive:true});
+
+      function toggleZoom(cx, cy){ isZoomed = !isZoomed; panX = panY = 0; modalImg.style.transform = ''; if(isZoomed){ const rect = modalImg.getBoundingClientRect(); const ox = ((cx - rect.left) / rect.width) * 100; const oy = ((cy - rect.top) / rect.height) * 100; modalImg.style.transformOrigin = `${ox}% ${oy}%`; modalImg.style.transform = `scale(2)`; } else { modalImg.style.transformOrigin = '50% 50%'; modalImg.style.transform = ''; } }
+
+    })();
+  </script>
+
+</body>
+</html>
